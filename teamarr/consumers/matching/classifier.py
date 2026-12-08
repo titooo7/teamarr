@@ -1092,8 +1092,14 @@ def _clean_team_name(name: str) -> str:
 
         # Check if first part is a known prefix (league hint) that should be stripped
         # Use existing detection - no hardcoded lists
-        first_is_league = detect_league_hint(first_part + ":") is not None
-        first_is_sport = detect_sport_hint(first_part) is not None
+        # (fork #25) League and sport hints match anywhere in the text, so a
+        # team side that ends in its competition name ("Manchester City
+        # T26/27 * UEFA Champions League | 2026 | TP |", Movistar guide title +
+        # sub_title) looked like a league prefix and was replaced by the
+        # junk tail. Only treat it as a prefix when what follows is a name.
+        rest_is_name = re.search(r"[^\W\d_]{3,}", rest) is not None
+        first_is_league = rest_is_name and detect_league_hint(first_part + ":") is not None
+        first_is_sport = rest_is_name and detect_sport_hint(first_part) is not None
 
         # Check if first part is a provider/channel prefix pattern
         # Handles: "US (Paramount 010)", "UK (Sky Sports 042)", "CA (TSN 3)"

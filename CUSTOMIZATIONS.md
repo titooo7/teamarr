@@ -45,6 +45,7 @@ This document describes all customizations made to this Teamarr fork: changes 1�
 | 20 | A failed ESPN fetch is never cached as an empty day (v2.25.1) | An ESPN 403 burst got cached as "no games": LaLiga/Premier League vanished for the day, past days for 30 days |
 | 21 | DAZN F1 dash titles are races, not matchups (2026-10-31) | `Mundial F1 - GP de México` was read as "Mundial F1" vs "GP de México" via #18a's separator, so no DAZN F1 programme matched |
 | 22 | Racing guide programmes use their broadcast time for the single-event match (2026-10-31) | `DIRECTO Grand Prix MotoGP` (no GP name; "Malaysia GP" scores 19) could never match the only MotoGP weekend |
+| 25 | A team name ending in its league is not swapped for the pipe tail (2026-12-09) | Movistar guide `Jornada 6: Barcelona - Manchester City T26/27 · UEFA Champions League` + sub-title `2026 \| TP` was read as Barcelona vs `2026 \| TP \|`, so no Champions League (or Movistar NFL/NBA) programme matched on guide-only groups |
 
 ---
 
@@ -817,6 +818,34 @@ With only `01/11`-style names in a group, Teamarr reads it month-first
 (11 January) and finds no event. Set the group's custom date regex to
 `(?P<day>\d{1,2})/(?P<month>\d{1,2})` (enabled) on `ES| MOTOGP PPV` and
 `ES| F1 PPV`.
+
+### 25. A team name ending in its league is not swapped for the pipe tail
+
+(#24 is the open `find_existing_channel` candidate noted in `CLAUDE.md`.)
+
+**Problem (2026-12-08):** Barcelona - Manchester City was not found on the
+`Dispatcharr Channels: 📺 VODAFONE DEPORTES` group although the channel's guide
+(`M+ Liga de Campeones HD`, source "spain movistar la liga github") listed it:
+title `Jornada 6: Barcelona - Manchester City T26/27 · UEFA Champions League`,
+sub-title `2026 | TP | ★7.6/10`. The EPG input joins them with `|`. After the
+` - ` split, `_clean_team_name` saw team2 = `Manchester City T26/27 * UEFA
+Champions League | 2026 | TP |`; its pipe step treats the first segment as a
+league prefix when `detect_league_hint` finds a league in it, and league hints
+match anywhere in the text. So team2 became `2026 | TP |` and the run logged
+`no_event_found`. Groups with a custom teams regex (`ES| M+ LIGA DE CAMPEONES
+VIP`, `ES| VODAFONE SPORTS ᴿᴬᵂ`) skip that step, and the epgenius guide (tvg `66`)
+has no league name or sub-title, which is why some groups still matched.
+
+**Fix:** `classifier.py` `_clean_team_name`: the first pipe segment is dropped as
+a league/sport prefix only when the rest contains a word of 3+ letters. The
+provider and date-noise prefixes are unchanged. Test:
+`tests/matching/test_league_suffix_pipe_tail.py`.
+
+**Blast radius (prod EPG, 4,920 distinct title/sub-title pairs, 2026-12-09):** 60
+changed. Every team-vs-team change is a fix (Movistar Champions League, NFL,
+NBA, Basketball Champions League). The rest are shows that stay `team_only`
+with their own title instead of `2026 | TP |`; no prod group has team streams
+enabled, so they are still skipped as non-events.
 
 ---
 

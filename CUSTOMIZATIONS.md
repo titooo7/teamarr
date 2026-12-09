@@ -1067,6 +1067,44 @@ three (Español) channels list one stream twice in the DB (moved + failover back
 `[STREAM_AUDIT] MISMATCH` warnings until they expire tonight; Dispatcharr has the right
 streams.
 
+**Addendum (2026-12-09, keyword "Otros proveedores", behavior Ignore):** tito does not
+want event channels from his secondary providers **TiviOne** and **Golden**. They reached
+Teamarr only through two Dispatcharr channel groups Teamarr reads as sources
+(`⚽FÚTBOL LA  LIGA`, `⚽️FÚTBOL LIGA DE CAMPEONES`), where tito keeps 9 channels built on
+their streams (`TiviOne Dazn La Liga`, `Golden M. LIGA DE CAMPEONES 1 HEVC`, …). A
+channel-source group does not accept a stream exclude regex (the API keeps only
+`_CHANNEL_SOURCE_EDITABLE` fields), so a new exception keyword does it:
+- label `Otros proveedores`, behavior `ignore`, no match terms, **stream pattern**
+  `^(ES┃|ES - |EN - )` (keyword id 233, created with POST `/api/v1/keywords`).
+- Ignore outranks every other keyword (#931), so these streams are dropped in every
+  group, and keyword enforcement removes them from existing channels
+  (`remove_reason` "Keyword 'Otros proveedores' behavior is ignore").
+- Checked on 2026-12-09: the pattern hits 1,894 streams, all TiviOne (507) or Golden
+  (1,387); **0 of strong8k's 17,478**. strong8k names streams `XX: …` (`ES:`, `GO:`,
+  `M+:`…), never `ES┃`, `ES - ` or `EN - `.
+- Rolled out with runs 26767–26768: 5 channels left empty by the removal (2 Rayo -
+  Athletic, 3 Arsenal - Real Madrid created by the 12:00 run before the keyword
+  existed) were deleted; afterwards 0 TiviOne/Golden streams, 0 empty channels, 0 ERROR.
+
+**Risks to re-check:**
+1. **If strong8k (or a new provider tito *does* want) ever starts using `ES┃`, `ES - ` or
+   `EN - `**, its streams would silently vanish from Teamarr. Re-run this on the Dispatcharr
+   DB (container `dispatcharr_v0341_db`); every row except TiviOne/Golden is a stream
+   being dropped by mistake:
+   ```sql
+   select a.name, count(*) from dispatcharr_channels_stream st
+   left join m3u_m3uaccount a on a.id = st.m3u_account_id
+   where st.name ~ '^(ES┃|ES - |EN - )' group by 1;
+   ```
+   Fix by narrowing the pattern (or move the TiviOne/Golden channels out of the
+   source groups in Dispatcharr and delete the keyword).
+2. A TiviOne/Golden channel with a **different** prefix added to a source group would
+   slip through. Check with the same query on `dispatcharr_channels_channelstream`
+   joined to the channel groups Teamarr reads (`event_epg_groups.dispatcharr_channel_group_id`
+   where `is_channel_source=1`).
+3. Re-apply on a port: this keyword (and the Español stream/M3U group patterns above) live
+   only in the DB, like the rest of §5.
+
 ### 6. Keyword behavior set to `separate`
 
 **Problem:** The keyword `behavior='consolidate'` overrode the global "Stream Consolidation: Separate" setting, forcing all streams with the same keyword into one channel.

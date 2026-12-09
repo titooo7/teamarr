@@ -847,6 +847,21 @@ NBA, Basketball Champions League). The rest are shows that stay `team_only`
 with their own title instead of `2026 | TP |`; no prod group has team streams
 enabled, so they are still skipped as non-events.
 
+**Deployed 2026-12-09 ~09:45 Paris** (code-only, image label `357349c8-fix25`).
+Rollback: `docker tag teamarr:custom-pre-fix25 teamarr:custom && docker compose up -d`
+(old file also at `/opt/teamarr-classifier.py.bak-pre-fix25-20261209`). First full
+generation (run 26759): 0 ERROR lines; `M+ Liga de Campeones HD` now binds 3 events
+and `M+ Liga de Campeones 2 HD` 4 (both 0 before). Matched streams per group went up on
+the guide-only groups (`⚽️FÚTBOL LIGA DE CAMPEONES` 44→47, Vodafone 22→23, Movistar
+Deportes, Orange, TV por cable). The drops in that run were not this change: Mallorca -
+Andorra on LaLiga TV Hypermotion 3 (its titles parse the same before and after, see
+the note below) and an expired 6 Dec match on #VAMOS.
+
+**Not fixed, pre-existing (seen 2026-12-09):** the Movistar guide's live entry
+`DIRECTO Jornada 13: FC Andorra - RCD Mallorca T26/27 · LALIGA HYPERMOTION` does not
+match (team2 keeps the `· LALIGA HYPERMOTION | 2026 | TP |` tail, `no_event_found`);
+the earlier match that day came from the filler `Próximo partido: Andorra - Mallorca`.
+
 ---
 
 ## Files Modified

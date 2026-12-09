@@ -854,13 +854,17 @@ generation (run 26759): 0 ERROR lines; `M+ Liga de Campeones HD` now binds 3 eve
 and `M+ Liga de Campeones 2 HD` 4 (both 0 before). Matched streams per group went up on
 the guide-only groups (`⚽️FÚTBOL LIGA DE CAMPEONES` 44→47, Vodafone 22→23, Movistar
 Deportes, Orange, TV por cable). The drops in that run were not this change: Mallorca -
-Andorra on LaLiga TV Hypermotion 3 (its titles parse the same before and after, see
-the note below) and an expired 6 Dec match on #VAMOS.
+Andorra on LaLiga TV Hypermotion 3 (a snapshot effect; see the correction below) and an
+expired 6 Dec match on #VAMOS.
 
-**Not fixed, pre-existing (seen 2026-12-09):** the Movistar guide's live entry
-`DIRECTO Jornada 13: FC Andorra - RCD Mallorca T26/27 · LALIGA HYPERMOTION` does not
-match (team2 keeps the `· LALIGA HYPERMOTION | 2026 | TP |` tail, `no_event_found`);
-the earlier match that day came from the filler `Próximo partido: Andorra - Mallorca`.
+**Correction (2026-12-09, later the same day):** an earlier version of this section said
+the Movistar live entry `DIRECTO Jornada 13: FC Andorra - RCD Mallorca T26/27 · LALIGA
+HYPERMOTION` does not match. Wrong: it matches (event 401883122, Δ=0m, fuzzy 100%) in
+groups 27/49/59/73/88/93/95. The `no_event_found` lines were the same title on replays
+(M+ LaLiga HD 10 Dec, LaLiga TV Hypermotion HD 12 Dec), correctly rejected by the 90-min
+anchor gate. The game gets no channel because no event template covers `esp.2` (nor
+`nfl`): `[LIFECYCLE] No template matched … league='esp.2'`. tito does not want those
+channels, so that is intended. Nothing is open here.
 
 ---
 
@@ -1039,6 +1043,29 @@ feeds `MOTOGP EVENTO 01 | GP de Malasia 01/11 03:35`, `LIGA F EVENTO 01 | …`,
 channel. Before adding it, every Dispatcharr stream containing the word was
 checked: all are in ES groups. Word-bounded, so `EVENTOS` does not match. Applied
 on production through the keywords API (PUT `/api/v1/keywords/1`).
+
+**Addendum (2026-12-09):** the Spanish operator re-streams carry an operator prefix
+instead of `ES:`: `GO:` (Orange), `VO:` (Vodafone), `M+:` (Movistar), `TV:` (cable). The
+Betis - Como (UCL) streams from them got plain channels. Match terms could not do it:
+`TV:` also starts 550 US streams (`US| TV ᴿᴬᵂ …` groups) and `GO:` appears mid-name in
+German `DE GO: DAZN …`. Used the keyword's other match sources (upstream #893), no code:
+- **Stream pattern** `^(GO|VO|M\+):` (case-insensitive search on the stream name). On the
+  2026-12-09 catalog it hits only ES| ORANGE / ORANGE SPORTS / VODAFONE / VODAFONE SPORTS /
+  MOVISTAR / MOVISTAR SPORT (462 streams).
+- **M3U group pattern** `^ES\| CABEL TV` for the `TV:` streams (groups `ES| CABEL TV ᴿᴬᵂ`
+  and `ES| CABEL TV SPORTS ᴿᴬᵂ`).
+
+Applied on production with PUT `/api/v1/keywords/1` (`{"stream_pattern": …,
+"m3u_group_pattern": …}`); backup of the keyword before the change:
+`/opt/teamarr/keyword-espanol-backup-20261209.json`. Existing plain channels of those
+streams hit the open #24 bug (keyword move empties the plain channel; a channel found by
+`primary_stream_id` is reused), so the plain channels for Betis - Como, Slovan - Shakhtar,
+Rayo - Athletic and three Next Gen ATP Finals matches (18 channels) were deleted via
+DELETE `/api/v1/channels/managed/{id}` and regenerated (runs 26763–26765). Result: all
+those streams on `(Español)` channels, 0 empty channels, 0 ERROR. Known #24 side effect left:
+three (Español) channels list one stream twice in the DB (moved + failover backup), so
+`[STREAM_AUDIT] MISMATCH` warnings until they expire tonight; Dispatcharr has the right
+streams.
 
 ### 6. Keyword behavior set to `separate`
 
